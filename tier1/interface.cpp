@@ -269,7 +269,7 @@ static bool s_bRunningWithDebugModules = false;
 
 #ifdef POSIX
 
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 #define DEFAULT_LIB_PATH ""
 #else
 #define DEFAULT_LIB_PATH "bin/"
@@ -344,7 +344,7 @@ CSysModule *Sys_LoadModule( const char *pModuleName, Sys_Flags flags /* = SYS_NO
 		}
 
 		char szAbsoluteModuleName[2048];
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 		char *libPath = getenv("APP_LIB_PATH");
 		char *modLibPath = getenv("APP_MOD_LIB");
 		bool bFound;

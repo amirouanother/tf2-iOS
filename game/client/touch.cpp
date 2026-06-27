@@ -23,7 +23,7 @@ extern ConVar default_fov;
 
 extern IMatSystemSurface *g_pMatSystemSurface;
 
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 #define TOUCH_DEFAULT "1"
 #else
 #define TOUCH_DEFAULT "0"
@@ -696,7 +696,7 @@ void CTouchControls::Paint()
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 	int meshCount = 0;
 
-	// Draw non-atlas touch textures
+	// Draw textured buttons from atlas or individual textures
 	for( it = btns.begin(); it != btns.end(); it++ )
 	{
 		CTouchButton *btn = *it;
@@ -746,45 +746,68 @@ void CTouchControls::Paint()
 		}
 	}
 
-	m_pMesh = pRenderContext->GetDynamicMesh( true, NULL, NULL, g_pMatSystemSurface->DrawGetTextureMaterial(touchTextureID) );
-	meshBuilder.Begin( m_pMesh, MATERIAL_QUADS, meshCount );
+	if( meshCount > 0 )
+	{
+		m_pMesh = pRenderContext->GetDynamicMesh( true, NULL, NULL, g_pMatSystemSurface->DrawGetTextureMaterial(touchTextureID) );
+		meshBuilder.Begin( m_pMesh, MATERIAL_QUADS, meshCount );
 
+		for( it = btns.begin(); it != btns.end(); it++ )
+		{
+			CTouchButton *btn = *it;
+
+			if( btn->texture != NULL && !(btn->flags & TOUCH_FL_HIDE) && !btn->texture->textureID )
+			{
+				CTouchTexture *t = btn->texture;
+
+				int alpha = (btn->color.a > MIN_ALPHA_IN_CUTSCENE) ? max(MIN_ALPHA_IN_CUTSCENE, btn->color.a-m_AlphaDiff) : btn->color.a;
+				rgba_t color(btn->color.r, btn->color.g, btn->color.b, alpha);
+
+				meshBuilder.Position3f( btn->x1*screen_w, btn->y1*screen_h, 0 );
+				meshBuilder.Color4ubv( color );
+				meshBuilder.TexCoord2f( 0, t->X0, t->Y0 );
+				meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
+
+				meshBuilder.Position3f( btn->x2*screen_w, btn->y1*screen_h, 0 );
+				meshBuilder.Color4ubv( color );
+				meshBuilder.TexCoord2f( 0, t->X1, t->Y0 );
+				meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
+
+				meshBuilder.Position3f( btn->x2*screen_w, btn->y2*screen_h, 0 );
+				meshBuilder.Color4ubv( color );
+				meshBuilder.TexCoord2f( 0, t->X1, t->Y1 );
+				meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
+
+				meshBuilder.Position3f( btn->x1*screen_w, btn->y2*screen_h, 0 );
+				meshBuilder.Color4ubv( color );
+				meshBuilder.TexCoord2f( 0, t->X0, t->Y1 );
+				meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
+			}
+		}
+
+		meshBuilder.End();
+		m_pMesh->Draw();
+	}
+
+	// Draw fallback colored rects for buttons without loaded textures
 	for( it = btns.begin(); it != btns.end(); it++ )
 	{
 		CTouchButton *btn = *it;
 
-		if( btn->texture != NULL && !(btn->flags & TOUCH_FL_HIDE) && !btn->texture->textureID )
-		{
-			CTouchTexture *t = btn->texture;
+		if( btn->flags & TOUCH_FL_HIDE )
+			continue;
 
-			int alpha = (btn->color.a > MIN_ALPHA_IN_CUTSCENE) ? max(MIN_ALPHA_IN_CUTSCENE, btn->color.a-m_AlphaDiff) : btn->color.a;
-			rgba_t color(btn->color.r, btn->color.g, btn->color.b, alpha);
+		if( btn->texture != NULL && btn->texture->textureID )
+			continue;
 
-			meshBuilder.Position3f( btn->x1*screen_w, btn->y1*screen_h, 0 );
-			meshBuilder.Color4ubv( color );
-			meshBuilder.TexCoord2f( 0, t->X0, t->Y0 );
-			meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
+		int alpha = (btn->color.a > MIN_ALPHA_IN_CUTSCENE) ? max(MIN_ALPHA_IN_CUTSCENE, btn->color.a-m_AlphaDiff) : btn->color.a;
+		rgba_t color(btn->color.r, btn->color.g, btn->color.b, alpha);
 
-			meshBuilder.Position3f( btn->x2*screen_w, btn->y1*screen_h, 0 );
-			meshBuilder.Color4ubv( color );
-			meshBuilder.TexCoord2f( 0, t->X1, t->Y0 );
-			meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
+		vgui::surface()->DrawSetColor( 0, 0, 0, alpha / 3 );
+		vgui::surface()->DrawFilledRect( btn->x1*screen_w, btn->y1*screen_h, btn->x2*screen_w, btn->y2*screen_h );
 
-			meshBuilder.Position3f( btn->x2*screen_w, btn->y2*screen_h, 0 );
-			meshBuilder.Color4ubv( color );
-			meshBuilder.TexCoord2f( 0, t->X1, t->Y1 );
-			meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
-
-			meshBuilder.Position3f( btn->x1*screen_w, btn->y2*screen_h, 0 );
-			meshBuilder.Color4ubv( color );
-			meshBuilder.TexCoord2f( 0, t->X0, t->Y1 );
-			meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
-		}
+		vgui::surface()->DrawSetColor( color.r, color.g, color.b, alpha * 2 / 3 );
+		vgui::surface()->DrawOutlinedRect( btn->x1*screen_w, btn->y1*screen_h, btn->x2*screen_w, btn->y2*screen_h );
 	}
-
-	meshBuilder.End();
-	m_pMesh->Draw();
-
 
 	if( m_flHideTouch < gpGlobals->curtime )
 	{

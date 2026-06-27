@@ -553,7 +553,7 @@ void CVideoMode_Common::ResetCurrentModeForNewResolution( int nWidth, int nHeigh
 #if defined( WIN32 ) && !defined( USE_SDL )
 			m_nVROverrideX = vrBounds.nX;
 			m_nVROverrideY = vrBounds.nY;
-#elif defined( USE_SDL )
+#elif defined( USE_SDL ) && !defined( IOS )
 			for ( int i = 0; i < SDL_GetNumVideoDisplays(); i++ )
 			{
 				SDL_Rect sdlRect;
@@ -567,6 +567,11 @@ void CVideoMode_Common::ResetCurrentModeForNewResolution( int nWidth, int nHeigh
 					break;
 				}
 			}
+#elif defined( USE_SDL ) && defined( IOS )
+			// iOS: single display, always display 0
+			static ConVarRef sdl_displayindex( "sdl_displayindex" );
+			if( sdl_displayindex.IsValid() )
+				sdl_displayindex.SetValue( 0 );
 #endif
 		}
 	}
@@ -1039,13 +1044,16 @@ void CVideoMode_Common::InvalidateWindow()
 {
     if ( CommandLine()->FindParm( "-noshaderapi" ) )
     {
-#if defined( USE_SDL )
+#if defined( USE_SDL ) && !defined( IOS )
 		SDL_Event fake;
 		memset(&fake, '\0', sizeof (SDL_Event));
 		fake.type = SDL_WINDOWEVENT;
 		fake.window.windowID = SDL_GetWindowID( (SDL_Window *) g_pLauncherMgr->GetWindowRef() );
 		fake.window.event = SDL_WINDOWEVENT_EXPOSED;
 		SDL_PushEvent(&fake);
+#elif defined( USE_SDL ) && defined( IOS )
+		// No-op on iOS: window invalidation handled by UIKit
+		// The game renders every frame regardless
 #else
 		InvalidateRect( (HWND)game->GetMainWindow(), NULL, FALSE );
 #endif
@@ -1452,6 +1460,7 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 
 	g_pLauncherMgr->SizeWindow( WindowRect.right - WindowRect.left, WindowRect.bottom - WindowRect.top );
 
+#if !defined( IOS )
 	if( bWindowed )
 	{
 		SDL_Window* win = (SDL_Window*)g_pLauncherMgr->GetWindowRef();
@@ -1461,6 +1470,7 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 			SDL_SetWindowBordered( win, SDL_TRUE );
 			
 	}
+#endif
 #endif
 
 	game->SetWindowSize( nWidth, nHeight );
@@ -1548,7 +1558,7 @@ void CVideoMode_Common::CenterEngineWindow( void *hWndCenter, int width, int hei
 {
     int     CenterX, CenterY;
 
-#if defined(USE_SDL)
+#if defined(USE_SDL) && !defined(IOS)
 	// Get the displayindex, and center our window on that display.
 	static ConVarRef sdl_displayindex( "sdl_displayindex" );
 	int displayindex = sdl_displayindex.IsValid() ? sdl_displayindex.GetInt() : 0;
@@ -1567,24 +1577,10 @@ void CVideoMode_Common::CenterEngineWindow( void *hWndCenter, int width, int hei
 	// tweak the x and w positions if the user species them on the command-line
 	CenterX = CommandLine()->ParmValue( "-x", CenterX );
 	CenterY = CommandLine()->ParmValue( "-y", CenterY );
-
-	// also check for the negated form (since it is hard to say "-x -1000")
-	int negx = CommandLine()->ParmValue( "-negx", 0 ); 
-	if (negx > 0)
-	{
-		CenterX = -negx;
-	}
-	int negy = CommandLine()->ParmValue( "-negy", 0 ); 
-	if (negy > 0)
-	{
-		CenterY = -negy;
-	}
-
-	SDL_Rect rect = { 0, 0, 0, 0 };
-	SDL_GetDisplayBounds( displayindex, &rect );
-
-	CenterX += rect.x;
-	CenterY += rect.y;
+#elif defined(USE_SDL) && defined(IOS)
+	// iOS: always fullscreen, no centering needed
+	CenterX = 0;
+	CenterY = 0;
 
 	game->SetWindowXY( CenterX, CenterY );
 	g_pLauncherMgr->MoveWindow( CenterX, CenterY );
@@ -2544,8 +2540,10 @@ void CVideoMode_MaterialSystem::RestoreVideo( void )
     if ( IsWindowedMode() )
         return;
 
-#if defined( USE_SDL )
+#if defined( USE_SDL ) && !defined( IOS )
 	SDL_ShowWindow( (SDL_Window*)game->GetMainWindow() );
+#elif defined( USE_SDL ) && defined( IOS )
+	// No-op on iOS: the window is always visible
 #else
 	ShowWindow( (HWND)game->GetMainWindow(), SW_SHOWNORMAL );
 #endif

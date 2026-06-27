@@ -322,6 +322,10 @@ def options(opt):
 	android.add_option('--android', action='store', dest='ANDROID_OPTS', default=None,
 		help='enable building for android, format: --android=<arch>,<toolchain>,<api>, example: --android=armeabi-v7a-hard,4.9,21')
 
+	ios_grp = opt.add_option_group('iOS options')
+	ios_grp.add_option('--ios', action='store', dest='IOS_OPTS', default=None,
+		help='enable building for iOS, format: --ios=<arch>,<min_version>, example: --ios=arm64,12.0')
+
 def configure(conf):
 	if conf.options.ANDROID_OPTS:
 		values = conf.options.ANDROID_OPTS.split(',')
@@ -368,7 +372,59 @@ def configure(conf):
 		# conf.env.ANDROID_OPTS = android
 		conf.env.DEST_OS2 = 'android'
 
-	MACRO_TO_DESTOS = OrderedDict({ '__ANDROID__' : 'android' })
+	if conf.options.IOS_OPTS:
+		values = conf.options.IOS_OPTS.split(',')
+		if len(values) < 1 or len(values) > 2:
+			conf.fatal('Invalid --ios parameter value! Usage: --ios=arm64[,12.0]')
+
+		ios_arch = values[0]
+		ios_minver = values[1] if len(values) > 1 else '12.0'
+
+		valid_ios_archs = ['arm64', 'armv7', 'armv7s', 'x86_64', 'i386']
+		if ios_arch not in valid_ios_archs:
+			conf.fatal('Unknown iOS arch: %s. Supported: %s' % (ios_arch, ', '.join(valid_ios_archs)))
+
+		# Find Xcode SDK path
+		sdk_name = 'iphonesimulator' if ios_arch in ['x86_64', 'i386'] else 'iphoneos'
+		try:
+			import subprocess
+			sdk_path = subprocess.run(['xcrun', '--sdk', sdk_name, '--show-sdk-path'],
+				capture_output=True, text=True, check=True).stdout.strip()
+		except (subprocess.CalledProcessError, FileNotFoundError):
+			conf.fatal('Xcode not found! Install Xcode and run xcode-select --install')
+
+		cc = 'xcrun --sdk %s clang' % sdk_name
+		cxx = 'xcrun --sdk %s clang++' % sdk_name
+		ar = 'xcrun --sdk %s ar' % sdk_name
+		strip = 'xcrun --sdk %s strip' % sdk_name
+		ranlib = 'xcrun --sdk %s ranlib' % sdk_name
+
+		arch_flag = '-arch ' + ios_arch
+		sysroot_flag = '-isysroot ' + sdk_path
+		version_flag = '-miphoneos-version-min=' + ios_minver
+
+		cflags = [arch_flag, sysroot_flag, version_flag, '-fembed-bitcode', '-O2']
+		cxxflags = cflags + ['-std=c++11', '-stdlib=libc++', '-fobjc-arc']
+		linkflags = [arch_flag, sysroot_flag, version_flag, '-stdlib=libc++', '-lz']
+		ldflags = ['-L' + os.path.abspath('.') + '/lib/ios/' + ios_arch + '/']
+
+		conf.environ['CC'] = cc
+		conf.environ['CXX'] = cxx
+		conf.environ['AR'] = ar
+		conf.environ['STRIP'] = strip
+		conf.environ['RANLIB'] = ranlib
+		conf.env.CFLAGS += cflags
+		conf.env.CXXFLAGS += cxxflags
+		conf.env.LINKFLAGS += linkflags
+		conf.env.LDFLAGS += ldflags
+
+		conf.env.HAVE_M = True
+
+		conf.msg('Selected iOS SDK', sdk_path)
+		conf.msg('... C/C++ flags', ' '.join(cflags))
+		conf.msg('... link flags', ' '.join(linkflags))
+
+	MACRO_TO_DESTOS = OrderedDict({ '__ANDROID__' : 'android', '__IPHONEOS__' : 'ios' })
 	for k in c_config.MACRO_TO_DESTOS:
 		MACRO_TO_DESTOS[k] = c_config.MACRO_TO_DESTOS[k] # ordering is important
 	c_config.MACRO_TO_DESTOS  = MACRO_TO_DESTOS
@@ -382,6 +438,13 @@ def post_compiler_cxx_configure(conf):
 		if conf.android.ndk_rev == 19:
 			conf.env.CXXFLAGS_cxxshlib += ['-static-libstdc++']
 			conf.env.LDFLAGS_cxxshlib += ['-static-libstdc++']
+
+	if conf.options.IOS_OPTS:
+		# Force DEST_OS to ios (compiler detects darwin, we override)
+		conf.env.DEST_OS = 'ios'
+		conf.env.DEST_BINFMT = 'macho'
+		conf.define('IOS', 1)
+		conf.define('_IOS', 1)
 	return
 
 def post_compiler_c_configure(conf):
@@ -389,6 +452,9 @@ def post_compiler_c_configure(conf):
 	conf.msg('Target CPU', conf.env.DEST_CPU)
 	conf.msg('Target binfmt', conf.env.DEST_BINFMT)
 
+	if conf.options.IOS_OPTS:
+		conf.env.DEST_OS = 'ios'
+		conf.env.DEST_BINFMT = 'macho'
 	return
 
 from waflib.Tools import compiler_cxx, compiler_c

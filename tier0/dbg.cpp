@@ -36,8 +36,10 @@
 #include "xbox/xbox_console.h"
 #endif
 
-#ifdef ANDROID
+#if defined( ANDROID )
 #include <android/log.h>
+#elif defined( IOS )
+#include <os/log.h>
 #endif
 
 #include "tier0/etwprof.h"
@@ -447,8 +449,11 @@ static SpewRetval_t _SpewMessage( SpewType_t spewType, const char *pGroupName, i
 		nLevel
 	};
 
-#ifdef ANDROID
+#if defined( ANDROID )
 	__android_log_print( ANDROID_LOG_INFO, "SRCENG", "%s", pTempBuffer );
+#elif defined( IOS )
+	os_log_t log = os_log_create("com.valvesoftware.source", "engine");
+	os_log_info(log, "%{public}s", pTempBuffer);
 #endif
 	g_DbgLogger.Write( pTempBuffer );
 

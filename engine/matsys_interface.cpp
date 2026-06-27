@@ -254,6 +254,9 @@ static const char *s_pRegistryConVars[] =
 #elif defined( ANDROID )
 	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig_android.cfg"
 	#define USE_VIDEOCONFIG_FILE 1
+#elif defined( IOS )
+	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig_ios.cfg"
+	#define USE_VIDEOCONFIG_FILE 1
 #elif defined( POSIX )
 	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig_linux.cfg"
 	#define USE_VIDEOCONFIG_FILE 1
@@ -418,7 +421,7 @@ static void ReadMaterialSystemConfigFromRegistry( MaterialSystem_Config_t &confi
 	ReadVideoConfigInt( "ScreenWidth", &config.m_VideoMode.m_Width );
 	ReadVideoConfigInt( "ScreenHeight", &config.m_VideoMode.m_Height );
 	config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, ReadVideoConfigInt( "ScreenWindowed", 0 ) != 0 );
-#if defined( USE_SDL ) && !defined( SWDS )
+#if defined( USE_SDL ) && !defined( SWDS ) && !defined( IOS )
 	// Read the ScreenDisplayIndex and set sdl_displayindex if it's there.
 	ConVarRef conVar( "sdl_displayindex" );
 	if ( conVar.IsValid() )
@@ -440,6 +443,8 @@ static void ReadMaterialSystemConfigFromRegistry( MaterialSystem_Config_t &confi
 			}
 		}
 	}
+#elif defined( IOS )
+	// iOS: single display, no display index override needed
 #endif // USE_SDL && !SWDS
 
 	// Special case...
@@ -624,7 +629,7 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 		config.m_VideoMode.m_Height = CommandLine()->ParmValue( "-h", config.m_VideoMode.m_Height );
 	}
 
-#if defined( USE_SDL ) && !defined( SWDS )
+#if defined( USE_SDL ) && !defined( SWDS ) && !defined( IOS )
 	// If -displayindex was specified on the command line, then set sdl_displayindex.
 	if ( CommandLine()->FindParm( "-displayindex" ) )
 	{
@@ -649,6 +654,9 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 			}
 		}
 	}
+#elif defined( IOS )
+	// iOS: single display, no display index override needed
+	// The screen size is fixed to the device's native resolution
 #endif // USE_SDL && !SWDS
 
 	if ( CommandLine()->FindParm( "-resizing" ) )

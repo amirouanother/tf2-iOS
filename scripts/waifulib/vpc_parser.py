@@ -161,7 +161,11 @@ def parse_vpcs( env ,vpcs, basedir ):
 				for j in i.split(';'):
 					j = j.replace('$SRCDIR', basedir)
 					s = fix_dos_path(j.split('"')[1])
-					sources.append(s)
+					if s.endswith(('.cpp', '.c')):
+						sources.append(s)
+
+		if '$Configuration' not in ret:
+			continue
 
 		for i in ret['$Configuration']:
 			if '$PreprocessorDefinitions' in i:

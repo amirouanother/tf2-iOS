@@ -66,7 +66,13 @@ extern CMatSystemSurface g_MatSystemSurface;
 void InitCursors()
 {
 	// load up all default cursors
-#if defined( USE_SDL )
+#if defined( IOS )
+
+	for ( int i = 0; i < dc_last; i++ )
+		s_pDefaultCursor[i] = NULL;
+	s_hCurrentCursor = NULL;
+
+#elif defined( USE_SDL )
 
 	s_pDefaultCursor[ dc_none ]     = NULL;
 	s_pDefaultCursor[ dc_arrow ]    = SDL_CreateSystemCursor( SDL_SYSTEM_CURSOR_ARROW );
@@ -486,7 +492,14 @@ void CursorSetPos( void *hwnd, int x, int y )
 
 void CursorGetPos(void *hwnd, int &x, int &y)
 {
-#if defined ( USE_SDL ) && !defined( PLATFORM_WINDOWS )
+#if defined( IOS )
+	// No mouse cursor on iOS - report center of viewport
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+	int rx, ry, width, height;
+	pRenderContext->GetViewport( rx, ry, width, height );
+	x = rx + width/2;
+	y = ry + height/2;
+#elif defined ( USE_SDL ) && !defined( PLATFORM_WINDOWS )
 	if ( s_bCursorVisible )
 	{
 		SDL_GetMouseState( &x, &y );

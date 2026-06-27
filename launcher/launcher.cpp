@@ -255,7 +255,7 @@ bool GetExecutableName( char *out, int outSize )
 //-----------------------------------------------------------------------------
 char *GetBaseDirectory( void )
 {
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 	return getenv("VALVE_GAME_PATH");
 #else
 	return g_szBasedir;

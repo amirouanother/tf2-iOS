@@ -258,6 +258,18 @@ def define_platform(conf):
 			'_DLL_EXT=.dylib'
 		])
 
+	elif conf.env.DEST_OS == 'ios':
+		conf.env.append_unique('DEFINES', [
+			'IOS=1', '_IOS=1',
+			'POSIX=1', '_POSIX=1', 'PLATFORM_POSIX=1',
+			'GNUC',
+			'NO_HOOK_MALLOC',
+			'_DLL_EXT=.dylib'
+		])
+		conf.env.append_unique('DEFINES', ['TOGLES'])
+		conf.env.TOGLES = 1
+		conf.options.TOGLES = True
+
 	elif conf.env.DEST_OS in ['freebsd', 'openbsd', 'netbsd', 'dragonflybsd']: # Tested only in freebsd
 		conf.env.append_unique('DEFINES', [
 			'POSIX=1', '_POSIX=1', 'PLATFORM_POSIX=1',
@@ -380,10 +392,37 @@ def check_deps(conf):
 		conf.env.FRAMEWORK_AUDIOTOOLBOX = "AudioToolbox"
 		conf.env.FRAMEWORK_SYSTEMCONFIGURATION = "SystemConfiguration"
 
+	if conf.env.DEST_OS == 'ios':
+		conf.env.FRAMEWORK_UIKIT = "UIKit"
+		conf.env.FRAMEWORK_OPENGLES = "OpenGLES"
+		conf.env.FRAMEWORK_FOUNDATION = "Foundation"
+		conf.env.FRAMEWORK_COREFOUNDATION = "CoreFoundation"
+		conf.env.FRAMEWORK_COREGRAPHICS = "CoreGraphics"
+		conf.env.FRAMEWORK_QUARTZCORE = "QuartzCore"
+		conf.env.FRAMEWORK_AVFOUNDATION = "AVFoundation"
+		conf.env.FRAMEWORK_COREAUDIO = "CoreAudio"
+		conf.env.FRAMEWORK_AUDIOTOOLBOX = "AudioToolbox"
+		conf.env.FRAMEWORK_SYSTEMCONFIGURATION = "SystemConfiguration"
+		conf.env.FRAMEWORK_METAL = "Metal"
+		conf.env.FRAMEWORK_IOSURFACE = "IOSurface"
+		conf.env.FRAMEWORK_GSS = "GSS"
+
 	if conf.options.TESTS:
 		return
 
-	if conf.env.DEST_OS != 'android':
+	if conf.env.DEST_OS == 'ios':
+		if conf.options.SDL:
+			conf.check(lib='SDL2', uselib_store='SDL2')
+		if not conf.options.DEDICATED:
+			conf.check(lib='z', uselib_store='ZLIB', define_name='HAVE_ZLIB')
+			conf.check(lib='bz2', uselib_store='BZ2')
+			conf.check(lib='iconv', uselib_store='ICONV')
+			conf.check(lib='c++', uselib_store='CXX')
+			conf.check(lib='freetype', uselib_store='FT2', define_name='HAVE_FREETYPE')
+			conf.check(lib='jpeg', uselib_store='JPEG', define_name='HAVE_JPEG')
+			conf.check(lib='png', uselib_store='PNG', define_name='HAVE_PNG')
+			conf.check(lib='curl', uselib_store='CURL', define_name='HAVE_CURL')
+	elif conf.env.DEST_OS != 'android':
 		if conf.env.DEST_OS != 'win32':
 			if conf.options.SDL:
 				conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
@@ -518,6 +557,15 @@ def configure(conf):
 		]
 
 		flags += ['-funwind-tables', '-g']
+	elif conf.env.DEST_OS == 'ios':
+		flags += [
+			'-I'+os.path.abspath('.')+'/thirdparty/curl/include',
+			'-I'+os.path.abspath('.')+'/thirdparty/SDL',
+			'-I'+os.path.abspath('.')+'/thirdparty/freetype/include',
+			'-I'+os.path.abspath('.')+'/thirdparty/libpng',
+			'-I'+os.path.abspath('.')+'/thirdparty/libjpeg',
+			'-lz'
+		]
 	elif conf.env.COMPILER_CC != 'msvc' and conf.env.DEST_OS != 'darwin' and conf.env.DEST_CPU in ['x86', 'x86_64']:
 		flags += ['-march=core2']
 
@@ -606,12 +654,12 @@ def configure(conf):
 	check_deps( conf )
 
 	# indicate if we are packaging for Linux/BSD
-	if conf.env.DEST_OS != 'android':
+	if conf.env.DEST_OS in ['android', 'ios']:
+		conf.env.LIBDIR = conf.env.BINDIR = conf.env.PREFIX
+	else:
 		conf.env.LIBDIR = conf.env.PREFIX+'/bin/'
 		conf.env.TESTDIR = conf.env.PREFIX+'/tests/'
 		conf.env.BINDIR = conf.env.PREFIX
-	else:
-		conf.env.LIBDIR = conf.env.BINDIR = conf.env.PREFIX
 
 	if conf.options.CCACHE:
 		conf.env.CC.insert(0, 'ccache')
@@ -636,7 +684,7 @@ def build(bld):
 		projects['game'] += ['utils/bzip2']
 		projects['dedicated'] += ['utils/bzip2']
 
-	if bld.env.OPUS or bld.env.DEST_OS == 'android':
+	if bld.env.OPUS or bld.env.DEST_OS in ['android', 'ios']:
 		projects['game'] += ['engine/voice_codecs/opus']
 
 	if bld.env.TESTS:

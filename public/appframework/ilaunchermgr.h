@@ -10,8 +10,6 @@
 #pragma once
 #endif
 
-#if defined( USE_SDL )
-
 #include "tier0/threadtools.h"
 #include "appframework/IAppSystem.h"
 
@@ -30,7 +28,11 @@ class CShowPixelsParams;
 class CCocoaEvent;
 class CStackCrawlParams;
 
+#if defined( USE_SDL )
 typedef struct SDL_Cursor SDL_Cursor;
+#else
+typedef void *SDL_Cursor;
+#endif
 
 class ILauncherMgr : public IAppSystem
 {
@@ -150,7 +152,5 @@ public:
 	uint m_nMouseClickCount;
 	int m_MouseButton; // which of the CocoaMouseButton_t buttons this is for from above
 };
-
-#endif // defined( USE_SDL )
 
 #endif // ILAUNCHERMGR_H

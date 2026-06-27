@@ -79,9 +79,11 @@
 #endif
 #include "tier0/memdbgon.h"
 
-#ifdef ANDROID
+#if defined( ANDROID )
 #include "common/android/iconv.h"
-#elif POSIX
+#elif defined( IOS )
+#include <iconv.h>
+#elif defined( POSIX )
 #include <iconv.h>
 #endif
 

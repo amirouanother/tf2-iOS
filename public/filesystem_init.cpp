@@ -307,7 +307,7 @@ static bool Sys_GetExecutableName( char *out, int len )
 
 bool FileSystem_GetExecutableDir( char *exedir, int exeDirLen )
 {
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 	Q_snprintf( exedir, exeDirLen, "%s", getenv("APP_LIB_PATH") );
 #else
 	exedir[0] = 0;
@@ -363,7 +363,7 @@ bool FileSystem_GetExecutableDir( char *exedir, int exeDirLen )
 
 static bool FileSystem_GetBaseDir( char *baseDir, int baseDirLen )
 {
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 	strncpy(baseDir, getenv("VALVE_GAME_PATH"), baseDirLen);
 	return true;
 #else

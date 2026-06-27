@@ -300,7 +300,7 @@ void CGame::AppActivate( bool fActive )
 			ClearIOStates();
 			UpdateMaterialSystemConfig();
 
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 			ConVarRef mat_queue_mode( "mat_queue_mode" );
 
 			// Hack to reset internal queue buffers
@@ -1126,8 +1126,10 @@ void CGame::DestroyGameWindow()
 void CGame::SetGameWindow( void *hWnd )
 {
 	m_bExternallySuppliedWindow = true;
-#if defined( USE_SDL )
+#if defined( USE_SDL ) && !defined( IOS )
 	SDL_RaiseWindow( (SDL_Window *)hWnd );
+#elif defined( USE_SDL ) && defined( IOS )
+	// No-op on iOS: window focus is managed by UIKit
 #else
     SetMainWindow( (HWND)hWnd );
 #endif
@@ -1559,6 +1561,8 @@ void *CGame::GetMainWindowPlatformSpecificHandle( void )
 {
 #ifdef WIN32
 	return (void*)m_hWindow;
+#elif defined( IOS )
+	return (void*)m_pSDLWindow;
 #else
 	SDL_SysWMinfo pInfo;
 	SDL_VERSION( &pInfo.version );
@@ -1593,7 +1597,14 @@ void** CGame::GetMainWindowAddress( void )
 
 void CGame::GetDesktopInfo( int &width, int &height, int &refreshrate )
 {
-#if defined( USE_SDL )
+#if defined( IOS )
+	// iOS: single display, use native bounds from launcher mgr
+	uint nW, nH, nR;
+	g_pLauncherMgr->GetNativeDisplayInfo( 0, nW, nH, nR );
+	width = (int)nW;
+	height = (int)nH;
+	refreshrate = (int)nR;
+#elif defined( USE_SDL )
 
 	width = 640;
 	height = 480;
@@ -1634,7 +1645,13 @@ void CGame::GetDesktopInfo( int &width, int &height, int &refreshrate )
 
 void CGame::UpdateDesktopInformation( )
 {
-#if defined( USE_SDL )
+#if defined( IOS )
+	uint nW, nH, nR;
+	g_pLauncherMgr->GetNativeDisplayInfo( 0, nW, nH, nR );
+	m_iDesktopWidth = (int)nW;
+	m_iDesktopHeight = (int)nH;
+	m_iDesktopRefreshRate = (int)nR;
+#elif defined( USE_SDL )
 	// Get the size of the display we will be displayed fullscreen on.
 	static ConVarRef sdl_displayindex( "sdl_displayindex" );
 	int displayIndex = sdl_displayindex.IsValid() ? sdl_displayindex.GetInt() : 0;

@@ -21,9 +21,14 @@ def build(bld):
 	]
 
 	if bld.env.SDL:
-		source += [
-			'sdlmgr.cpp'
-		]
+		if bld.env.DEST_OS == 'ios':
+			source += [
+				'uikitmgr.mm'
+			]
+		else:
+			source += [
+				'sdlmgr.cpp'
+			]
 
 	if bld.env.DEST_OS == 'darwin' and bld.env.GL:
 		source += ['glmrendererinfo_osx.mm']
@@ -53,11 +58,18 @@ def build(bld):
 	if bld.env.DEST_OS == 'darwin':
 		libs += ['FOUNDATION', 'APPKIT', 'IOKIT']
 
+	if bld.env.DEST_OS == 'ios':
+		libs += ['UIKIT', 'OPENGLES', 'FOUNDATION', 'QUARTZCORE', 'SDL2']
+
+	features = 'c cxx'
+	if bld.env.DEST_OS == 'darwin' or bld.env.DEST_OS == 'ios':
+		features += ' objcxx'
+
 	bld.stlib(
 		source   = source,
 		target   = PROJECT_NAME,
 		name     = PROJECT_NAME,
-		features = 'c cxx',
+		features = features,
 		includes = includes,
 		defines  = defines,
 		use      = libs,

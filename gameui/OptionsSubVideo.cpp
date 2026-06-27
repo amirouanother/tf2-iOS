@@ -1124,7 +1124,7 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, N
 	m_pWindowed->AddItem( "#GameUI_Windowed", NULL );
 #endif
 
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 	m_pWindowed->SetEnabled( false );
 #endif
 
@@ -1407,7 +1407,7 @@ void COptionsSubVideo::OnResetData()
 #endif
 
 	// reset gamma control
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 	m_pGammaButton->SetEnabled( false );
 #else
 	m_pGammaButton->SetEnabled( !config.Windowed() );
@@ -1611,7 +1611,7 @@ void COptionsSubVideo::PerformLayout()
 
 	if ( m_pGammaButton )
 	{
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 		m_pGammaButton->SetEnabled( false );
 #else
 		const MaterialSystem_Config_t &config = materials->GetCurrentConfigForVideoCard();
@@ -1685,7 +1685,7 @@ void		COptionsSubVideo::EnableOrDisableWindowedForVR()
 	}
 	else
 	{
-#ifdef ANDROID
+#if defined( ANDROID ) || defined( IOS )
 		m_pWindowed->SetEnabled( false );
 #else
 		m_pWindowed->SetEnabled( true );

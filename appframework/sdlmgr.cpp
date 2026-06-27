@@ -19,7 +19,7 @@
 
 #include "tier1/utllinkedlist.h"
 #include "tier1/convar.h"
-#ifdef TOGLES
+#if defined(TOGLES) && !defined(IOS)
 #include <EGL/egl.h>
 #endif
 
@@ -601,7 +601,7 @@ InitReturnVal_t CSDLMgr::Init()
 	*(attCursor++) = (int) (value);
 
 
-#ifdef TOGLES
+#if defined(TOGLES) && !defined(IOS)
 	l_egl = dlopen("libEGL.so", RTLD_LAZY);
 	l_gles = dlopen("libGLESv3.so", RTLD_LAZY);
 
@@ -625,6 +625,12 @@ InitReturnVal_t CSDLMgr::Init()
 			&& strstr(_eglQueryString(display, EGL_EXTENSIONS) ,"EGL_KHR_gl_colorspace") )
 				SET_GL_ATTR(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1)
 	}
+#elif defined(TOGLES) && defined(IOS)
+	SET_GL_ATTR(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SET_GL_ATTR(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SET_GL_ATTR(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+
+	_glGetProcAddress = (t_glGetProcAddress)SDL_GL_GetProcAddress;
 #elif ANDROID
 	bool m_bOGL = false;
 
